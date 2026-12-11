@@ -24,6 +24,9 @@
   .hint{color:var(--sub);font-size:13px;margin:0 4px 10px;line-height:1.5}
   .banner{background:#fff1c9;border:1px solid #f1d27a;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;margin:8px 0;display:none}
   .banner.on{display:block}
+  .today{background:#e9f6ee;border:1px solid #9fd3b3;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.6;margin:8px 0;display:none}
+  .today.on{display:block}
+  .today button{margin-top:8px}
 
   /* 分類按鈕 */
   .chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 2px 10px}
@@ -106,7 +109,8 @@
 
   <!-- 1. 單字 -->
   <section id="tab-words" class="on">
-    <h2>第1週　生活單字 30 個</h2>
+    <div class="today" id="todayBox"></div>
+    <h2>生活單字</h2>
     <p class="hint">點圖片或 🔊 就會念出來。先聽 3 次、跟著念，再去「測驗」。</p>
     <div class="chips" id="catChips"></div>
     <div class="grid" id="wordGrid"></div>
@@ -223,7 +227,8 @@ const WORDS = [
 ];
 const CATS = [
   {key:'all',label:'全部'},{key:'food',label:'🍙 食物'},{key:'home',label:'🏠 家'},
-  {key:'animal',label:'🐾 動物'},{key:'body',label:'🙂 身體'}
+  {key:'animal',label:'🐾 動物'},{key:'body',label:'🙂 身體'},
+  {key:'daily',label:'📆 每日新詞'}
 ];
 // あ行〜か行：每個字配一個開頭單字（例字）
 const KANA = [
@@ -361,8 +366,8 @@ function buildQueue(onlyDue){
   const rest  = shuffle(WORDS.filter(w=>!due.includes(w) && !fresh.includes(w)));
   return [...due, ...fresh, ...rest].slice(0, Q.size);
 }
-function startQuiz(onlyDue){
-  const q = buildQueue(onlyDue);
+function startQuiz(onlyDue, list){
+  const q = list ? shuffle(list) : buildQueue(onlyDue);
   if(!q.length){ toast('今天沒有要複習的字 🎉'); return; }
   Q.queue=q; Q.total=q.length; Q.asked=0; Q.right=0; Q.wrongIds=new Set(); Q.done=0;
   $('quizStart').style.display='none'; $('quizEnd').style.display='none'; $('quizRun').style.display='block';
@@ -451,9 +456,53 @@ $('btnReset').onclick = ()=>{
   S={words:{},total:0,correct:0,days:[]}; save(); renderRecord(); renderWords(); resetArmed=false; $('btnReset').textContent='清除全部紀錄'; toast('已清除');
 };
 
+/* ========== 每日新詞（daily/all.json，由每日檢查流程上架） ========== */
+// 安全：只接受格式完全正確的單字，其他一律丟掉；顯示前再轉義一次。
+const DAILY = {days:[], today:null};
+const RE = {id:/^[a-z]{1,16}$/, kana:/^[ぁ-ゖァ-ヺー]{1,8}$/,
+  zh:/^[一-鿿、（）]{1,10}$/, theme:/^[一-鿿ぁ-ゖァ-ヺー、・]{1,10}$/,
+  date:/^\d{4}-\d{2}-\d{2}$/};
+function esc(t){ return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function picOK(p){ return typeof p==='string' && p.length<=16 && !/[\x00-\x7f<>]/.test(p.replace(/[©®]/g,'')); }
+function wordOK(w){ return w && RE.id.test(w.id) && RE.kana.test(w.kana) && RE.zh.test(w.zh) && picOK(w.pic); }
+function localDate(){ const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+function renderToday(){
+  const box=$('todayBox'), t=DAILY.today;
+  if(!t){ box.classList.remove('on'); return; }
+  const isToday = t.date===localDate();
+  box.innerHTML = `📆 <b>${isToday?'今天':esc(t.date.slice(5).replace('-','/'))}的新單字</b>：${esc(t.theme)}（${t.words.length} 個）<br>`+
+    t.words.map(w=>esc(w.pic)+' '+esc(w.kana)).join('　')+
+    `<button class="big" id="todayQuiz">考這 ${t.words.length} 個字</button>`;
+  box.classList.add('on');
+  $('todayQuiz').onclick = ()=>{ document.querySelector('nav button[data-tab="quiz"]').click(); startQuiz(false, t.words); };
+}
+async function loadDaily(){
+  try{
+    const r = await fetch('daily/all.json', {cache:'no-store'});
+    if(!r.ok) return;
+    const j = await r.json();
+    if(!j || !Array.isArray(j.days)) return;
+    const seen = new Set(WORDS.map(w=>w.id)), seenKana = new Set(WORDS.map(w=>w.kana));
+    for(const d of j.days.slice(0,400)){
+      if(!d || !RE.date.test(d.date) || !RE.theme.test(d.theme) || !Array.isArray(d.words)) continue;
+      const ws = [];
+      for(const w of d.words.slice(0,12)){
+        if(!wordOK(w) || seen.has(w.id) || seenKana.has(w.kana)) continue;
+        const nw = {id:w.id, kana:w.kana, zh:esc(w.zh), pic:esc(w.pic), cat:'daily'};
+        seen.add(w.id); seenKana.add(w.kana); WORDS.push(nw); ws.push(nw);
+      }
+      if(ws.length) DAILY.days.push({date:d.date, theme:d.theme, words:ws});
+    }
+    DAILY.days.sort((a,b)=>a.date<b.date?-1:1);
+    DAILY.today = DAILY.days[DAILY.days.length-1] || null;
+    renderToday(); renderWords(); $('dueCount').textContent = dueWords().length;
+  }catch(e){ /* 讀不到每日新詞就只用基本單字，不影響使用 */ }
+}
+
 /* ========== 開始 ========== */
 renderCats(); renderWords(); renderKana();
 $('dueCount').textContent = dueWords().length;
+loadDaily();
 </script>
 </body>
 </html>
