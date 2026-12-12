@@ -118,8 +118,8 @@
 
   <!-- 2. 五十音 -->
   <section id="tab-kana">
-    <h2>ひらがな　あ行〜か行</h2>
-    <p class="hint">點大字聽發音；下面的小圖是用這個字開頭的單字，點了也會念。</p>
+    <h2 id="kanaTitle">ひらがな</h2>
+    <p class="hint">每天多開放一行。點大字聽發音；下面的小圖是有這個字的單字，點了也會念。<br><b id="kanaNext"></b></p>
     <div class="kgrid" id="kanaGrid"></div>
   </section>
 
@@ -231,14 +231,25 @@ const CATS = [
   {key:'daily',label:'📆 每日新詞'}
 ];
 // あ行〜か行：每個字配一個開頭單字（例字）
-const KANA = [
-  {row:'あ行'},
-  {k:'あ',ex:'あし',pic:'🦶'},{k:'い',ex:'いぬ',pic:'🐕'},{k:'う',ex:'うし',pic:'🐄'},
-  {k:'え',ex:'えんぴつ',pic:'✏️'},{k:'お',ex:'おちゃ',pic:'🍵'},
-  {row:'か行'},
-  {k:'か',ex:'かさ',pic:'☂️'},{k:'き',ex:'き',pic:'🌳'},{k:'く',ex:'くつ',pic:'👟'},
-  {k:'け',ex:'けむり',pic:'💨'},{k:'こ',ex:'こども',pic:'🧒'},
+// 平假名全表：從 KANA_START 那天起，一天多開放一行（第1天 あ・か行）
+const KANA_START = '2026-12-11';
+const KANA_ROWS = [
+  {row:'あ行', ks:[['あ','あし','🦶'],['い','いぬ','🐕'],['う','うし','🐄'],['え','えんぴつ','✏️'],['お','おちゃ','🍵']]},
+  {row:'か行', ks:[['か','かさ','☂️'],['き','き','🌳'],['く','くつ','👟'],['け','けむり','💨'],['こ','こども','🧒']]},
+  {row:'さ行', ks:[['さ','さかな','🐟'],['し','しか','🦌'],['す','すいか','🍉'],['せ','せんせい','🧑‍🏫'],['そ','そら','🌤️']]},
+  {row:'た行', ks:[['た','たまご','🥚'],['ち','ちず','🗺️'],['つ','つき','🌙'],['て','て','✋'],['と','とり','🐦']]},
+  {row:'な行', ks:[['な','なす','🍆'],['に','にく','🍖'],['ぬ','ぬいぐるみ','🧸'],['ね','ねこ','🐈'],['の','のり','🍙']]},
+  {row:'は行', ks:[['は','はし','🥢'],['ひ','ひ','🔥'],['ふ','ふね','🚢'],['へ','へび','🐍'],['ほ','ほし','⭐']]},
+  {row:'ま行', ks:[['ま','まど','🪟'],['み','みみ','👂'],['む','むし','🐛'],['め','め','👁️'],['も','もも','🍑']]},
+  {row:'や行', ks:[['や','やま','⛰️'],null,['ゆ','ゆき','❄️'],null,['よ','よる','🌃']]},
+  {row:'ら行', ks:[['ら','らっぱ','🎺'],['り','りんご','🍎'],['る','くるま','🚗'],['れ','れっしゃ','🚆'],['ろ','ろうそく','🕯️']]},
+  {row:'わ行・ん', ks:[['わ','わに','🐊'],null,['を','ほんをよむ','📖'],null,['ん','みかん','🍊']]},
 ];
+function kanaRowsOpen(){
+  const [y,m,d] = KANA_START.split('-').map(Number);
+  const days = Math.round((today0() - new Date(y,m-1,d).getTime()) / DAY);
+  return Math.max(2, Math.min(KANA_ROWS.length, 2 + days));
+}
 
 /* ========== 儲存（localStorage） ========== */
 const KEY = 'jp-ehon-v1';
@@ -352,8 +363,13 @@ $('wordGrid').addEventListener('click',e=>{ const c=e.target.closest('[data-say]
 
 /* ========== 五十音 ========== */
 function renderKana(){
-  $('kanaGrid').innerHTML = KANA.map(x=> x.row ? `<div class="rowlabel">${x.row}</div>` :
-    `<div class="k" data-say="${x.k}"><b>${x.k}</b><span data-say="${x.ex}">${x.pic}</span><small data-say="${x.ex}">${x.ex}</small></div>`).join('');
+  const n = kanaRowsOpen(), rows = KANA_ROWS.slice(0, n);
+  $('kanaTitle').textContent = 'ひらがな　あ行〜' + rows[n-1].row.slice(0,1) + '行';
+  if(n===KANA_ROWS.length) $('kanaTitle').textContent = 'ひらがな　全部 46 個';
+  $('kanaNext').textContent = n<KANA_ROWS.length ? `明天開放：${KANA_ROWS[n].row}` : '🎉 平假名全部開放了！';
+  $('kanaGrid').innerHTML = rows.map((r,i)=>`<div class="rowlabel">${r.row}${i===n-1&&n>2?' <span class="badge due" style="position:static">今天新增</span>':''}</div>`+
+    r.ks.map(x=> !x ? '<div></div>' :
+      `<div class="k" data-say="${x[0]}"><b>${x[0]}</b><span data-say="${x[1]}">${x[2]}</span><small data-say="${x[1]}">${x[1]}</small></div>`).join('')).join('');
 }
 $('kanaGrid').addEventListener('click',e=>{ const c=e.target.closest('[data-say]'); if(c) speak(c.dataset.say); });
 
