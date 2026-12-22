@@ -1,0 +1,42 @@
+{
+ "date": "2026-12-14",
+ "theme": "蔬菜",
+ "words": [
+  {
+   "id": "ninjin",
+   "kana": "にんじん",
+   "zh": "紅蘿蔔",
+   "pic": "🥕"
+  },
+  {
+   "id": "tamanegi",
+   "kana": "たまねぎ",
+   "zh": "洋蔥",
+   "pic": "🧅"
+  },
+  {
+   "id": "kyuuri",
+   "kana": "きゅうり",
+   "zh": "小黃瓜",
+   "pic": "🥒"
+  },
+  {
+   "id": "jagaimo",
+   "kana": "じゃがいも",
+   "zh": "馬鈴薯",
+   "pic": "🥔"
+  },
+  {
+   "id": "tomato",
+   "kana": "トマト",
+   "zh": "番茄",
+   "pic": "🍅"
+  },
+  {
+   "id": "toumorokoshi",
+   "kana": "とうもろこし",
+   "zh": "玉米",
+   "pic": "🌽"
+  }
+ ]
+}
