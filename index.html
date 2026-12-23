@@ -34,6 +34,10 @@
   .part .t{flex:1;font-size:17px;font-weight:700}
   .part .t small{display:block;font-weight:400;font-size:14px;color:var(--sub);margin-top:2px}
   .part .p{font-size:30px;white-space:nowrap}
+  .news{display:flex;align-items:center;gap:10px;background:var(--soft);border-radius:18px;padding:12px 6px 12px 14px;margin-bottom:14px}
+  .news .p{font-size:26px;white-space:nowrap} .news .m{flex:1;font-weight:700;font-size:16px} .news .m small{display:block;font-weight:400;font-size:14px;color:var(--sub)}
+  .news button{border:0;border-radius:12px;min-height:44px;padding:0 12px;background:var(--accent);color:#fff;font-weight:700;font-size:15px;white-space:nowrap}
+  .news .x{background:none;color:var(--sub);padding:0;width:40px;font-size:18px}
   .center{text-align:center}
   .week{display:flex;justify-content:space-between;margin-top:22px;padding:0 6px}
   .week div{text-align:center;font-size:13px;color:var(--sub)}
@@ -302,6 +306,21 @@ function todayNew(){
   return UI.plan.ids.map(id=>WORDS.find(w=>w.id===id)).filter(Boolean);
 }
 
+/* 有新主題上架時的提示：按「學這個」或 ✕ 之後，同一個主題就不再提醒 */
+function newTheme(){
+  const t=THEMES.filter(t=>t.date).pop();
+  return t && t.key!==UI.told && !t.words.some(seen) && t!==currentTheme() ? t : null;
+}
+function news(){
+  const t=newTheme(); if(!t) return '';
+  return `<div class="news" role="status"><span class="p">${t.words.slice(0,2).map(w=>w.pic).join('')}</span><span class="m">有新主題<small>${t.label}</small></span>
+    <button data-news="${t.key}">學這個</button><button class="x" data-news="" aria-label="先不要">✕</button></div>`;
+}
+$('tab-today').addEventListener('click',e=>{ const b=e.target.closest('[data-news]'); if(!b) return;
+  UI.told=newTheme().key;
+  if(b.dataset.news){ UI.theme=b.dataset.news; UI.plan={day:today0(), ids:pickNew().map(w=>w.id)}; }
+  saveUI(); renderToday(); });
+
 /* ========== 今天 ========== */
 function renderToday(){
   const due=dueWords(), rev=Math.min(due.length,MAX_REVIEW), all=todayNew();
@@ -309,7 +328,7 @@ function renderToday(){
   const box=$('tab-today');
   if(!rev && !fresh.length){
     const tom=dueWords(addDays(today0(),1)).length, more=pickNew().length;
-    box.innerHTML=`<h1>今天練完了 🎉</h1><div class="plan center">
+    box.innerHTML=news()+`<h1>今天練完了 🎉</h1><div class="plan center">
       <p style="font-size:44px;margin:0 0 8px">${all.map(w=>w.pic).join(' ')||'🌱'}</p>
       <p class="hint" style="font-size:16px">${tom?`明天會再考你 ${tom} 個字，看還記不記得。`:'明天再來吧。'}</p>
       ${more?`<button class="big ghost" id="more">還想學，再來 ${more} 個</button>`:''}</div>${week()}`;
@@ -318,7 +337,7 @@ function renderToday(){
   }
   const t=THEMES.find(t=>fresh.length && t.words.includes(fresh[0]));
   const min=Math.max(1,Math.round((rev*7+fresh.length*35)/60));
-  box.innerHTML=`<h1>${S.days.length?'今天的練習':'第一次，先學 '+fresh.length+' 個字'}</h1><div class="plan">
+  box.innerHTML=(S.days.length?news():'')+`<h1>${S.days.length?'今天的練習':'第一次，先學 '+fresh.length+' 個字'}</h1><div class="plan">
     ${rev?`<div class="part"><div class="t">先複習 ${rev} 個<small>${heavy?`累積了 ${due.length} 個，今天先不加新字`:'看看還記不記得'}</small></div><div class="p">${due.slice(0,3).map(w=>w.pic).join('')}</div></div>`:''}
     ${fresh.length?`<div class="part"><div class="t">學 ${fresh.length} 個新字<small>主題：${t.label}</small></div><div class="p">${fresh.map(w=>w.pic).join('')}</div></div>`:''}
     <button class="big" id="go">開始（約 ${min} 分鐘）</button>
@@ -509,7 +528,7 @@ async function loadDaily(){
 }
 /* 放著過夜再打開：重新算今天的份 */
 let shownDay=today0();
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden && !L.open && shownDay!==today0()){ shownDay=today0(); show('today'); } });
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden && !L.open && shownDay!==today0()){ shownDay=today0(); loadDaily().then(()=>show('today')); } });
 
 /* ========== 開始 ========== */
 loadDaily().then(renderToday);
