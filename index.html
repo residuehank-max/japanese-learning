@@ -89,6 +89,7 @@
   .tag{background:var(--soft);color:#8a3f08;border-radius:99px;font-size:12px;font-weight:700;padding:2px 8px;margin-left:6px}
   .kgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
   .k{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 0 8px;text-align:center;cursor:pointer;user-select:none}
+  .k.play{background:var(--soft);border-color:var(--accent)}
   .k b{display:block;font-size:32px} .k span{display:block;font-size:20px;margin-top:2px} .k small{display:block;font-size:12px;color:var(--sub)}
   .rowlabel{grid-column:1/-1;font-size:13px;color:var(--sub);margin:6px 2px -2px}
   details{margin-top:28px} summary{min-height:44px;color:var(--sub);font-size:15px;cursor:pointer}
@@ -121,8 +122,9 @@
   </section>
   <section id="tab-kana">
     <h1>五十音</h1>
-    <p class="hint">點大字聽發音，點小圖聽單字。<b id="kanaNext"></b></p>
+    <p class="hint">點大字聽真人發音，點小圖聽單字。<b id="kanaNext"></b></p>
     <div class="kgrid" id="kanaGrid"></div>
+    <p class="hint" style="margin-top:20px;font-size:13px">五十音真人錄音：Fukujinzuke／Lingua Libre，取自<a href="https://commons.wikimedia.org/wiki/Category:Lingua_Libre_pronunciation_by_Fukujinzuke" target="_blank" rel="noopener">維基共享資源</a>，<a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hant" target="_blank" rel="noopener">CC BY 4.0</a>，剪去空白並調整音量。</p>
   </section>
   <div id="voiceBanner" class="banner"></div>
 </main>
@@ -285,6 +287,10 @@ function show(tab){
   ({today:renderToday, themes:renderThemes, book:renderBook, kana:renderKana})[tab]();
   window.scrollTo(0,0);
 }
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-say]')){ kanaTurn++; kanaAudio.pause(); return; }   // 點例字：停掉錄音，改念單字
+  const k=e.target.closest('[data-kana]'); if(k){ document.querySelectorAll('.k.play').forEach(x=>x.classList.remove('play')); k.classList.add('play'); setTimeout(()=>k.classList.remove('play'),700); playKana(k.dataset.kana); }
+});
 $('nav').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.tab); });
 document.addEventListener('click',e=>{ const c=e.target.closest('[data-say]'); if(c) speak(c.dataset.say); });
 
@@ -489,13 +495,25 @@ $('btnReset').onclick = ()=>{
   S={words:{},total:0,correct:0,days:[]}; UI={}; save(); saveUI(); renderBook(); resetArmed=false; $('btnReset').textContent='清除全部紀錄'; toast('已清除');
 };
 
-/* ========== 五十音 ========== */
+/* ========== 五十音 ==========
+   大字用真人錄音（audio/kana/，點了才下載）；載入失敗就改用手機語音 */
+const KANA_IDS = Object.fromEntries('あa いi うu えe おo かka きki くku けke こko さsa しshi すsu せse そso たta ちchi つtsu てte とto なna にni ぬnu ねne のno はha ひhi ふfu へhe ほho まma みmi むmu めme もmo やya ゆyu よyo らra りri るru れre ろro わwa をo んn'.split(' ').map(x=>[x[0],x.slice(1)]));
+const kanaAudio = new Audio(); kanaAudio.preload='none';
+let kanaTurn=0;
+function playKana(k){
+  if(TTS.supported) speechSynthesis.cancel();
+  const turn=++kanaTurn; let fell=false;
+  const back=e=>{ if(turn!==kanaTurn || fell || (e && e.name==='AbortError')) return; fell=true; speak(k); };
+  kanaAudio.onerror=()=>back();
+  kanaAudio.src='audio/kana/'+KANA_IDS[k]+'.mp3';
+  const p=kanaAudio.play(); if(p) p.catch(back);
+}
 function renderKana(){
   const n = kanaRowsOpen(), rows = KANA_ROWS.slice(0, n);
   $('kanaNext').textContent = n<KANA_ROWS.length ? `明天開放：${KANA_ROWS[n].row}` : '';
   $('kanaGrid').innerHTML = rows.map(r=>`<div class="rowlabel">${r.row}</div>`+
     r.ks.map(x=> !x ? '<div></div>' :
-      `<div class="k" data-say="${x[0]}"><b>${x[0]}</b><span data-say="${x[1]}">${x[2]}</span><small data-say="${x[1]}">${x[1]}</small></div>`).join('')).join('');
+      `<div class="k" data-kana="${x[0]}"><b>${x[0]}</b><span data-say="${x[1]}">${x[2]}</span><small data-say="${x[1]}">${x[1]}</small></div>`).join('')).join('');
 }
 
 /* ========== 每日上架的主題（daily/all.json，由每日檢查流程上架） ========== */
