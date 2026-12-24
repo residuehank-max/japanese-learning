@@ -182,10 +182,10 @@ const WORDS = [
 const KANA_START = '2026-12-11';
 const KANA_ROWS = [
   {row:'あ行', ks:[['あ','あし','🦶'],['い','いぬ','🐕'],['う','うし','🐄'],['え','えんぴつ','✏️'],['お','おちゃ','🍵']]},
-  {row:'か行', ks:[['か','かさ','☂️'],['き','き','🌳'],['く','くつ','👟'],['け','けむり','💨'],['こ','こども','🧒']]},
+  {row:'か行', ks:[['か','かさ','☂️'],['き','き','🌳'],['く','くつ','👟'],['け','けが','🤕'],['こ','こども','🧒']]},
   {row:'さ行', ks:[['さ','さかな','🐟'],['し','しか','🦌'],['す','すいか','🍉'],['せ','せんせい','🧑‍🏫'],['そ','そら','🌤️']]},
   {row:'た行', ks:[['た','たまご','🥚'],['ち','ちず','🗺️'],['つ','つき','🌙'],['て','て','✋'],['と','とり','🐦']]},
-  {row:'な行', ks:[['な','なす','🍆'],['に','にく','🍖'],['ぬ','ぬいぐるみ','🧸'],['ね','ねこ','🐈'],['の','のり','🍙']]},
+  {row:'な行', ks:[['な','なす','🍆'],['に','にく','🍖'],['ぬ','ぬいぐるみ','🧸'],['ね','ねこ','🐈'],['の','のこぎり','🪚']]},
   {row:'は行', ks:[['は','はし','🥢'],['ひ','ひ','🔥'],['ふ','ふね','🚢'],['へ','へび','🐍'],['ほ','ほし','⭐']]},
   {row:'ま行', ks:[['ま','まど','🪟'],['み','みみ','👂'],['む','むし','🐛'],['め','め','👁️'],['も','もも','🍑']]},
   {row:'や行', ks:[['や','やま','⛰️'],null,['ゆ','ゆき','❄️'],null,['よ','よる','🌃']]},
@@ -257,11 +257,14 @@ function updateBanner(){
   }
   b.innerHTML = msg; b.classList.toggle('on', !!msg);
 }
+/* 同音字（箸／橋、雨／飴）只給假名，手機可能念錯高低音，所以改送漢字去念；畫面照樣顯示假名。
+   每日新詞的放在 daily/say.json，由 tools/check_words.py 檢查。 */
+const SAY = {へ:'ヘ', を:'オ'};
 function speak(text){
   if(!TTS.supported){ toast('🔇 這個瀏覽器不能念出聲音'); return false; }
   try{
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text);
+    const u = new SpeechSynthesisUtterance(SAY[text]||text);
     u.lang = 'ja-JP'; u.rate = 0.85; u.pitch = 1.05;
     if(TTS.voice){ try{ u.voice = TTS.voice; }catch(e){} }
     u.onerror = (e)=>{ if(!TTS.warned && e.error!=='interrupted' && e.error!=='canceled') TTS.warned=true, toast('🔇 念不出來：請確認手機有日語語音、音量有開'); };
@@ -411,7 +414,7 @@ function step(){
   if(s.type==='meet'){
     const m=morae(w.kana);
     st.innerHTML=`<p class="ask">新的字，聽聽看，跟著唸</p><div class="pic">${w.pic}</div>
-      <div class="morae">${m.map(x=>`<button data-say="${x}">${x}</button>`).join('')}</div><div class="zh">${w.zh}</div>${spk}
+      <div class="morae">${m.map(x=>`<button ${KANA_IDS[x]?'data-kana':'data-say'}="${x}">${x}</button>`).join('')}</div><div class="zh">${w.zh}</div>${spk}
       ${m.length>1?'<p class="hint" style="margin:0">點單一個字，可以分開聽</p>':''}`;
     ft.innerHTML='<button class="big" id="next">唸過了，下一個</button>'; $('next').onclick=next;
     speak(w.kana); return;
@@ -524,7 +527,14 @@ const RE = {id:/^[a-z]{1,16}$/, kana:/^[ぁ-ゖァ-ヺー]{1,8}$/,
 function esc(t){ return String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 function picOK(p){ return typeof p==='string' && p.length<=16 && !/[\x00-\x7f<>]/.test(p.replace(/[©®]/g,'')); }
 function wordOK(w){ return w && RE.id.test(w.id) && RE.kana.test(w.kana) && RE.zh.test(w.zh) && picOK(w.pic); }
+async function loadSay(){
+  try{
+    const r = await fetch('daily/say.json', {cache:'no-store'}), j = r.ok ? await r.json() : {};
+    for(const [k,v] of Object.entries(j)) if(RE.kana.test(k) && typeof v==='string' && /^[一-鿿ぁ-ゖァ-ヺー]{1,8}$/.test(v)) SAY[k]=v;
+  }catch(e){ /* 讀不到就照假名念 */ }
+}
 async function loadDaily(){
+  loadSay();
   try{
     const r = await fetch('daily/all.json', {cache:'no-store'});
     if(!r.ok) return;
